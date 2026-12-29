@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from discord import app_commands
 
 import asyncio
-from nba import get_standings
+from nba import get_standings, get_cup_winner
 from scoring import (
     calculate_leaderboard,
     calculate_breakdown,
@@ -43,7 +43,11 @@ async def standings(interaction: discord.Interaction):
     await interaction.response.defer()
 
     records = await asyncio.to_thread(get_standings)
-    leaderboard = calculate_leaderboard(records, TEAM_OWNERSHIP)
+    cup_winner = await asyncio.to_thread(get_cup_winner)
+
+    leaderboard = calculate_leaderboard(
+        records, TEAM_OWNERSHIP, cup_winner
+    )
     
     sorted_leaderboard = sorted(
         leaderboard.items(),
@@ -87,7 +91,11 @@ async def breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
     records = await asyncio.to_thread(get_standings)
-    team_breakdown = calculate_breakdown(records, TEAM_OWNERSHIP[player])
+    cup_winner = await asyncio.to_thread(get_cup_winner)
+
+    team_breakdown = calculate_breakdown(
+        records, TEAM_OWNERSHIP[player], cup_winner
+    )
     
     sorted_teams = sorted(
         team_breakdown.items(),
@@ -102,17 +110,37 @@ async def breakdown(interaction: discord.Interaction, player: str):
 
     total_points = 0
     lines = []
+    bonuses = []
 
     for team, stats in sorted_teams:
         wins = stats["wins"]
         losses = stats["losses"]
         points = stats["points"]
+        cup_points = stats["cup_points"]
 
-        total_points += points
+        total_points += points + cup_points
 
         lines.append(
             f"**{points} pts** | {team} ({wins}-{losses})"
         )
+
+        if cup_points:
+            bonuses.append(
+                f"🏆 NBA Cup Winner — {team} (+{cup_points} pts)"
+            )
+
+    embed.description = "\n".join(lines)
+
+    if bonuses:
+        embed.add_field(
+            name="Bonuses",
+            value="\n".join(bonuses),
+            inline=False
+        )
+
+    embed.set_footer(text=f"Total: {total_points} points")
+
+    await interaction.followup.send(embed=embed)
 
     embed.description = "\n".join(lines)
     embed.set_footer(text=f"Total: {total_points} points")
@@ -126,11 +154,15 @@ async def projected(interaction: discord.Interaction):
     await interaction.response.defer()
 
     records = await asyncio.to_thread(get_standings)
+    cup_winner = await asyncio.to_thread(get_cup_winner)
     projected_records = project_standings(records)
 
-    current = calculate_leaderboard(records, TEAM_OWNERSHIP)
+    current = calculate_leaderboard(
+        records, TEAM_OWNERSHIP, cup_winner
+    )
+
     projected_scores = calculate_leaderboard(
-        projected_records, TEAM_OWNERSHIP
+        projected_records, TEAM_OWNERSHIP, cup_winner
     )
 
     sorted_leaderboard = sorted(
@@ -162,7 +194,7 @@ async def projected(interaction: discord.Interaction):
         )
 
     embed.set_footer(
-        text="Based on current win percentages • Regular season only"
+        text="Based on current win percentages • Includes NBA Cup"
     )
 
     await interaction.followup.send(embed=embed)
@@ -180,10 +212,16 @@ async def projected_breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
     records = await asyncio.to_thread(get_standings)
+    cup_winner = await asyncio.to_thread(get_cup_winner)
     projected_records = project_standings(records)
 
-    current = calculate_breakdown(records, TEAM_OWNERSHIP[player])
-    projected = calculate_breakdown(projected_records, TEAM_OWNERSHIP[player])
+    current = calculate_breakdown(
+        records, TEAM_OWNERSHIP[player], cup_winner
+    )
+
+    projected = calculate_breakdown(
+        projected_records, TEAM_OWNERSHIP[player], cup_winner
+    )
 
     sorted_teams = sorted(
         projected.items(),
@@ -199,6 +237,7 @@ async def projected_breakdown(interaction: discord.Interaction, player: str):
     total_points = 0
     total_difference = 0
     lines = []
+    bonuses = []
 
     for team, stats in sorted_teams:
         wins = current[team]["wins"]
@@ -206,10 +245,11 @@ async def projected_breakdown(interaction: discord.Interaction, player: str):
 
         projected_wins = stats["wins"]
         projected_points = stats["points"]
+        cup_points = stats["cup_points"]
 
         difference = projected_points - current[team]["points"]
 
-        total_points += projected_points
+        total_points += projected_points + cup_points
         total_difference += difference
 
         lines.append(
@@ -217,6 +257,26 @@ async def projected_breakdown(interaction: discord.Interaction, player: str):
             f"{projected_wins} projected wins • "
             f"{projected_points} pts ({difference:+d})"
         )
+
+        if cup_points:
+            bonuses.append(
+                f"🏆 NBA Cup Winner — {team} (+{cup_points} pts)"
+            )
+
+    embed.description = "\n\n".join(lines)
+
+    if bonuses:
+        embed.add_field(
+            name="Bonuses",
+            value="\n".join(bonuses),
+            inline=False
+        )
+
+    embed.set_footer(
+        text=f"Projected total: {total_points} pts ({total_difference:+d})"
+    )
+
+    await interaction.followup.send(embed=embed)
 
     embed.description = "\n\n".join(lines)
 
