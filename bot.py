@@ -5,7 +5,7 @@ from discord import app_commands
 
 import asyncio
 from nba import get_standings
-from scoring import calculate_leaderboard
+from scoring import calculate_leaderboard, calculate_breakdown
 from teams import TEAM_OWNERSHIP
 
 #Loads variables from .env and retrieves the associated value
@@ -21,6 +21,8 @@ tree = app_commands.CommandTree(client)
 @client.event
 async def on_ready():
     print(f"Logged in as {client.user}")
+    synced = await tree.sync()
+    print("Synced commands:", [cmd.name for cmd in synced])
 
 #Registers the ping command 
 @tree.command(name="ping", description="Check if the bot is running")
@@ -67,6 +69,50 @@ async def standings(interaction: discord.Interaction):
             value=f"{points} points",
             inline=False
         )
+    await interaction.followup.send(embed=embed)
+    
+@tree.command(name="breakdown", description="View a player's team breakdown")
+@app_commands.allowed_installs(guilds=False, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
+@app_commands.describe(player="Select a player")
+@app_commands.choices(player=[
+    app_commands.Choice(name=name, value=name)
+    for name in TEAM_OWNERSHIP
+])
+async def breakdown(interaction: discord.Interaction, player: str):
+    await interaction.response.defer()
+
+    records = await asyncio.to_thread(get_standings)
+    team_breakdown = calculate_breakdown(records, TEAM_OWNERSHIP[player])
+    
+    sorted_teams = sorted(
+        team_breakdown.items(),
+        key=lambda item: item[1]["wins"],
+        reverse=True
+    )
+    
+    embed = discord.Embed(
+        title=f"🏀 {player}'s Team Breakdown",
+        color=discord.Color.orange()
+    )
+
+    total_points = 0
+    lines = []
+
+    for team, stats in sorted_teams:
+        wins = stats["wins"]
+        losses = stats["losses"]
+        points = stats["points"]
+
+        total_points += points
+
+        lines.append(
+            f"**{points} pts** | {team} ({wins}-{losses})"
+        )
+
+    embed.description = "\n".join(lines)
+    embed.set_footer(text=f"Total: {total_points} points")
+
     await interaction.followup.send(embed=embed)
     
 client.run(TOKEN)
