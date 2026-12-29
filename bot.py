@@ -38,7 +38,26 @@ async def standings(interaction: discord.Interaction):
 
     records = await asyncio.to_thread(get_standings)
     leaderboard = calculate_leaderboard(records, TEAM_OWNERSHIP)
+    
+    sorted_leaderboard = sorted(
+        leaderboard.items(),
+        key=lambda item: item[1],
+        reverse=True
+    )
+    
+    embed = discord.Embed(
+        title="🏀 Fantasy Basketball Standings",
+        color=discord.Color.orange()
+    )
+    
+    medals = ["🥇", "🥈", "🥉"]
 
-    await interaction.followup.send(str(leaderboard))
+    for i, (name, points) in enumerate(sorted_leaderboard):
+        embed.add_field(
+            name=f"{medals[i]} {name}",
+            value=f"{points} points",
+            inline=False
+        )
+    await interaction.followup.send(embed=embed)
     
 client.run(TOKEN)
