@@ -30,6 +30,21 @@ def calculate_leaderboard(standings: dict, ownership: dict) -> dict:
     
     return leaderboard
 
+def calculate_breakdown(standings: dict, teams: list) -> dict:
+    breakdown = {}
+
+    for team in teams:
+        wins = standings[team]["wins"]
+        losses = standings[team]["losses"]
+
+        breakdown[team] = {
+            "wins": wins,
+            "losses": losses,
+            "points": regular_season_points(wins)
+        }
+
+    return breakdown
+
 if __name__ == "__main__":
     from nba import get_standings
     from teams import TEAM_OWNERSHIP
@@ -55,5 +70,8 @@ if __name__ == "__main__":
         "Ryan": 23,
         "Aaron": 0
     }
+    
+    standings = get_standings()
+    print(calculate_breakdown(standings, TEAM_OWNERSHIP["Ryan"]))
 
     print("All tests passed!")
