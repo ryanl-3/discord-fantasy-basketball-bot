@@ -51,19 +51,10 @@ async def standings(interaction: discord.Interaction):
     )
     
     medals = ["🥇", "🥈", "🥉"]
-    
-    previous_points = None
-    rank = 0
 
     for i, (name, points) in enumerate(sorted_leaderboard):
-        if points != previous_points:
-            rank = i
-            
-        previous_points = points
-
-        
         embed.add_field(
-            name=f"{medals[rank]} {name}",
+            name=f"{medals[i]} {name}",
             value=f"{points} points",
             inline=False
         )
