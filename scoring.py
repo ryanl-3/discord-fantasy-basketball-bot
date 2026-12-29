@@ -45,6 +45,26 @@ def calculate_breakdown(standings: dict, teams: list) -> dict:
 
     return breakdown
 
+def project_standings(standings: dict) -> dict:
+    projected = {}
+
+    for team, record in standings.items():
+        wins = record["wins"]
+        losses = record["losses"]
+        games_played = wins + losses
+
+        if games_played == 0:
+            projected_wins = 41
+        else:
+            projected_wins = round((wins / games_played) * 82)
+
+        projected[team] = {
+            "wins": projected_wins,
+            "losses": 82 - projected_wins
+        }
+
+    return projected
+
 if __name__ == "__main__":
     from nba import get_standings
     from teams import TEAM_OWNERSHIP
@@ -73,5 +93,11 @@ if __name__ == "__main__":
     
     standings = get_standings()
     print(calculate_breakdown(standings, TEAM_OWNERSHIP["Ryan"]))
+    
+    standings = get_standings()
+    projected = project_standings(standings)
+
+    print(calculate_leaderboard(standings, TEAM_OWNERSHIP))
+    print(calculate_leaderboard(projected, TEAM_OWNERSHIP))
 
     print("All tests passed!")

@@ -5,7 +5,11 @@ from discord import app_commands
 
 import asyncio
 from nba import get_standings
-from scoring import calculate_leaderboard, calculate_breakdown
+from scoring import (
+    calculate_leaderboard,
+    calculate_breakdown,
+    project_standings,
+)
 from teams import TEAM_OWNERSHIP
 
 #Loads variables from .env and retrieves the associated value
@@ -112,6 +116,113 @@ async def breakdown(interaction: discord.Interaction, player: str):
 
     embed.description = "\n".join(lines)
     embed.set_footer(text=f"Total: {total_points} points")
+
+    await interaction.followup.send(embed=embed)
+    
+@tree.command(name="projected", description="View projected fantasy standings")
+@app_commands.allowed_installs(guilds=False, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
+async def projected(interaction: discord.Interaction):
+    await interaction.response.defer()
+
+    records = await asyncio.to_thread(get_standings)
+    projected_records = project_standings(records)
+
+    current = calculate_leaderboard(records, TEAM_OWNERSHIP)
+    projected_scores = calculate_leaderboard(
+        projected_records, TEAM_OWNERSHIP
+    )
+
+    sorted_leaderboard = sorted(
+        projected_scores.items(),
+        key=lambda item: item[1],
+        reverse=True
+    )
+
+    embed = discord.Embed(
+        title="🏀 Projected Fantasy Standings",
+        color=discord.Color.blue()
+    )
+
+    medals = ["🥇", "🥈", "🥉"]
+    previous_points = None
+    rank = 0
+
+    for i, (name, points) in enumerate(sorted_leaderboard):
+        if points != previous_points:
+            rank = i
+
+        previous_points = points
+        difference = points - current[name]
+
+        embed.add_field(
+            name=f"{medals[rank]} {name}",
+            value=f"**{points} pts** ({difference:+d})",
+            inline=False
+        )
+
+    embed.set_footer(
+        text="Based on current win percentages • Regular season only"
+    )
+
+    await interaction.followup.send(embed=embed)
+    
+@tree.command(name="projected_breakdown",
+              description="View a player's projected team breakdown")
+@app_commands.allowed_installs(guilds=False, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
+@app_commands.describe(player="Select a player")
+@app_commands.choices(player=[
+    app_commands.Choice(name=name, value=name)
+    for name in TEAM_OWNERSHIP
+])
+async def projected_breakdown(interaction: discord.Interaction, player: str):
+    await interaction.response.defer()
+
+    records = await asyncio.to_thread(get_standings)
+    projected_records = project_standings(records)
+
+    current = calculate_breakdown(records, TEAM_OWNERSHIP[player])
+    projected = calculate_breakdown(projected_records, TEAM_OWNERSHIP[player])
+
+    sorted_teams = sorted(
+        projected.items(),
+        key=lambda item: item[1]["wins"],
+        reverse=True
+    )
+
+    embed = discord.Embed(
+        title=f"🏀 {player}'s Projected Breakdown",
+        color=discord.Color.blue()
+    )
+
+    total_points = 0
+    total_difference = 0
+    lines = []
+
+    for team, stats in sorted_teams:
+        wins = current[team]["wins"]
+        losses = current[team]["losses"]
+
+        projected_wins = stats["wins"]
+        projected_points = stats["points"]
+
+        difference = projected_points - current[team]["points"]
+
+        total_points += projected_points
+        total_difference += difference
+
+        lines.append(
+            f"**{team} ({wins}-{losses})**\n"
+            f"{projected_wins} projected wins • "
+            f"{projected_points} pts ({difference:+d})"
+        )
+
+    embed.description = "\n\n".join(lines)
+
+    embed.set_footer(
+        text=f"Projected total: {total_points} pts ({total_difference:+d})"
+    )
 
     await interaction.followup.send(embed=embed)
     
