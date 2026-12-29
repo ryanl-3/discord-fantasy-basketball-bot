@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from discord import app_commands
 
 import asyncio
-from nba import get_standings
+from nba import get_standings, get_cup_winner
 from scoring import (
     calculate_leaderboard,
     calculate_breakdown,
@@ -41,9 +41,10 @@ async def ping(interaction: discord.Interaction):
 @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
 async def standings(interaction: discord.Interaction):
     await interaction.response.defer()
-
+    
+    cup_winner = await asyncio.to_thread(get_cup_winner)
     records = await asyncio.to_thread(get_standings)
-    leaderboard = calculate_leaderboard(records, TEAM_OWNERSHIP)
+    leaderboard = calculate_leaderboard(records, TEAM_OWNERSHIP, cup_winner)
     
     sorted_leaderboard = sorted(
         leaderboard.items(),
@@ -86,8 +87,9 @@ async def standings(interaction: discord.Interaction):
 async def breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
+    cup_winner = await asyncio.to_thread(get_cup_winner)
     records = await asyncio.to_thread(get_standings)
-    team_breakdown = calculate_breakdown(records, TEAM_OWNERSHIP[player])
+    team_breakdown = calculate_breakdown(records, TEAM_OWNERSHIP[player], cup_winner)
     
     sorted_teams = sorted(
         team_breakdown.items(),
@@ -124,14 +126,16 @@ async def breakdown(interaction: discord.Interaction, player: str):
 @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
 async def projected(interaction: discord.Interaction):
     await interaction.response.defer()
+    
+    cup_winner = await asyncio.to_thread(get_cup_winner)
+    current = calculate_leaderboard(records, TEAM_OWNERSHIP, cup_winner)
 
     records = await asyncio.to_thread(get_standings)
     projected_records = project_standings(records)
 
-    current = calculate_leaderboard(records, TEAM_OWNERSHIP)
     projected_scores = calculate_leaderboard(
-        projected_records, TEAM_OWNERSHIP
-    )
+            projected_records, TEAM_OWNERSHIP, cup_winner
+        )
 
     sorted_leaderboard = sorted(
         projected_scores.items(),
@@ -178,12 +182,16 @@ async def projected(interaction: discord.Interaction):
 ])
 async def projected_breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
+    
+    cup_winner = await asyncio.to_thread(get_cup_winner)
 
     records = await asyncio.to_thread(get_standings)
     projected_records = project_standings(records)
 
-    current = calculate_breakdown(records, TEAM_OWNERSHIP[player])
-    projected = calculate_breakdown(projected_records, TEAM_OWNERSHIP[player])
+    current = calculate_breakdown(records, TEAM_OWNERSHIP[player], cup_winner)
+    projected = calculate_breakdown(
+        projected_records, TEAM_OWNERSHIP[player], cup_winner
+    )
 
     sorted_teams = sorted(
         projected.items(),

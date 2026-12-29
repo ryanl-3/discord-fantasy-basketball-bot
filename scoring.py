@@ -18,19 +18,31 @@ def regular_season_points(wins: int) -> int:
     return 0
 
 
-def calculate_leaderboard(standings: dict, ownership: dict) -> dict:
+def calculate_leaderboard(
+        standings: dict,
+        ownership: dict,
+        cup_winner: str | None = None
+    ) -> dict:
+
     leaderboard = {}
+
     for owner, teams in ownership.items():
         points = 0
 
         for team in teams:
-            points += regular_season_points(standings[team]["wins"])
+            wins = standings[team]["wins"]
+            points += total_team_points(wins, team, cup_winner)
 
         leaderboard[owner] = points
-    
+
     return leaderboard
 
-def calculate_breakdown(standings: dict, teams: list) -> dict:
+def calculate_breakdown(
+        standings: dict,
+        teams: list,
+        cup_winner: str | None = None
+    ) -> dict:
+
     breakdown = {}
 
     for team in teams:
@@ -40,7 +52,7 @@ def calculate_breakdown(standings: dict, teams: list) -> dict:
         breakdown[team] = {
             "wins": wins,
             "losses": losses,
-            "points": regular_season_points(wins)
+            "points": total_team_points(wins, team, cup_winner)
         }
 
     return breakdown
@@ -64,6 +76,16 @@ def project_standings(standings: dict) -> dict:
         }
 
     return projected
+
+NBA_CUP_POINTS = 5
+
+def total_team_points(wins: int, team: str, cup_winner: str | None) -> int:
+    points = regular_season_points(wins)
+
+    if team == cup_winner:
+        points += NBA_CUP_POINTS
+
+    return points
 
 if __name__ == "__main__":
     from nba import get_standings
