@@ -1,3 +1,5 @@
+NBA_CUP_POINTS = 5
+
 WIN_THRESHOLDS = [
     (60, 15),
     (55, 12),
@@ -18,19 +20,33 @@ def regular_season_points(wins: int) -> int:
     return 0
 
 
-def calculate_leaderboard(standings: dict, ownership: dict) -> dict:
+def calculate_leaderboard(
+    standings: dict,
+    ownership: dict,
+    cup_winner: str | None = None
+) -> dict:
+
     leaderboard = {}
+
     for owner, teams in ownership.items():
         points = 0
 
         for team in teams:
             points += regular_season_points(standings[team]["wins"])
 
+        if cup_winner in teams:
+            points += NBA_CUP_POINTS
+
         leaderboard[owner] = points
-    
+
     return leaderboard
 
-def calculate_breakdown(standings: dict, teams: list) -> dict:
+def calculate_breakdown(
+    standings: dict,
+    teams: list,
+    cup_winner: str | None = None
+) -> dict:
+
     breakdown = {}
 
     for team in teams:
@@ -40,7 +56,8 @@ def calculate_breakdown(standings: dict, teams: list) -> dict:
         breakdown[team] = {
             "wins": wins,
             "losses": losses,
-            "points": regular_season_points(wins)
+            "points": regular_season_points(wins),
+            "cup_points": NBA_CUP_POINTS if team == cup_winner else 0
         }
 
     return breakdown
