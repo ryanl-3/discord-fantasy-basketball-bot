@@ -12,6 +12,7 @@ from scoring import (
 )
 from teams import TEAM_OWNERSHIP
 from embeds import create_standings_embed, create_breakdown_embed
+import requests
 
 PLAYER_CHOICES = [
     app_commands.Choice(name=name, value=name)
@@ -27,13 +28,23 @@ client = discord.Client(intents=discord.Intents.default())
 # We map commands names to functions
 tree = app_commands.CommandTree(client)
 
-async def fetch_data() -> tuple[dict, str | None]:
-    records, cup_winner = await asyncio.gather(
-        asyncio.to_thread(get_standings),
-        asyncio.to_thread(get_cup_winner)
-    )
+async def fetch_data(interaction: discord.Interaction):
+    try:
+        records, cup_winner = await asyncio.gather(
+            asyncio.to_thread(get_standings),
+            asyncio.to_thread(get_cup_winner)
+        )
 
-    return records, cup_winner
+        return records, cup_winner
+
+    except requests.exceptions.RequestException as e:
+        print(f"NBA API request failed: {e}")
+
+        await interaction.followup.send(
+            "⚠️ NBA data is currently unavailable. Please try again later."
+        )
+
+        return None
 
 @client.event
 async def on_ready():
@@ -49,10 +60,18 @@ async def ping(interaction: discord.Interaction):
     await interaction.response.send_message("Pong!")
 
 #Registers the standings command     
+@tree.command(name="standings", description="View fantasy basketball standings")
+@app_commands.allowed_installs(guilds=False, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
 async def standings(interaction: discord.Interaction):
     await interaction.response.defer()
 
-    records, cup_winner = await fetch_data()
+    data = await fetch_data(interaction)
+
+    if data is None:
+        return
+
+    records, cup_winner = data
 
     leaderboard = calculate_leaderboard(
         records, TEAM_OWNERSHIP, cup_winner
@@ -62,10 +81,20 @@ async def standings(interaction: discord.Interaction):
 
     await interaction.followup.send(embed=embed)
     
+@tree.command(name="breakdown", description="View a player's team breakdown")
+@app_commands.allowed_installs(guilds=False, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
+@app_commands.describe(player="Select a player")
+@app_commands.choices(player=PLAYER_CHOICES)
 async def breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
-    records, cup_winner = await fetch_data()
+    data = await fetch_data(interaction)
+
+    if data is None:
+        return
+
+    records, cup_winner = data
 
     team_breakdown = calculate_breakdown(
         records, TEAM_OWNERSHIP[player], cup_winner
@@ -75,10 +104,18 @@ async def breakdown(interaction: discord.Interaction, player: str):
 
     await interaction.followup.send(embed=embed)
     
+@tree.command(name="projected", description="View projected fantasy standings")
+@app_commands.allowed_installs(guilds=False, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
 async def projected(interaction: discord.Interaction):
     await interaction.response.defer()
 
-    records, cup_winner = await fetch_data()
+    data = await fetch_data(interaction)
+
+    if data is None:
+        return
+
+    records, cup_winner = data
     projected_records = project_standings(records)
 
     current = calculate_leaderboard(
@@ -93,10 +130,20 @@ async def projected(interaction: discord.Interaction):
 
     await interaction.followup.send(embed=embed)
     
+@tree.command(name="projected_breakdown", description="View a player's projected team breakdown")
+@app_commands.allowed_installs(guilds=False, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
+@app_commands.describe(player="Select a player")
+@app_commands.choices(player=PLAYER_CHOICES)
 async def projected_breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
-    records, cup_winner = await fetch_data()
+    data = await fetch_data(interaction)
+
+    if data is None:
+        return
+
+    records, cup_winner = data
     projected_records = project_standings(records)
 
     current = calculate_breakdown(
