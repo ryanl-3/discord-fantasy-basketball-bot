@@ -12,6 +12,11 @@ from scoring import (
 )
 from teams import TEAM_OWNERSHIP
 
+PLAYER_CHOICES = [
+    app_commands.Choice(name=name, value=name)
+    for name in TEAM_OWNERSHIP
+]
+
 #Loads variables from .env and retrieves the associated value
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -21,6 +26,13 @@ client = discord.Client(intents=discord.Intents.default())
 # We map commands names to functions
 tree = app_commands.CommandTree(client)
 
+async def fetch_data() -> tuple[dict, str | None]:
+    records, cup_winner = await asyncio.gather(
+        asyncio.to_thread(get_standings),
+        asyncio.to_thread(get_cup_winner)
+    )
+
+    return records, cup_winner
 
 @client.event
 async def on_ready():
@@ -42,8 +54,7 @@ async def ping(interaction: discord.Interaction):
 async def standings(interaction: discord.Interaction):
     await interaction.response.defer()
 
-    records = await asyncio.to_thread(get_standings)
-    cup_winner = await asyncio.to_thread(get_cup_winner)
+    records, cup_winner = await fetch_data()
 
     leaderboard = calculate_leaderboard(
         records, TEAM_OWNERSHIP, cup_winner
@@ -83,15 +94,11 @@ async def standings(interaction: discord.Interaction):
 @app_commands.allowed_installs(guilds=False, users=True)
 @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
 @app_commands.describe(player="Select a player")
-@app_commands.choices(player=[
-    app_commands.Choice(name=name, value=name)
-    for name in TEAM_OWNERSHIP
-])
+@app_commands.choices(player=PLAYER_CHOICES)
 async def breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
-    records = await asyncio.to_thread(get_standings)
-    cup_winner = await asyncio.to_thread(get_cup_winner)
+    records, cup_winner = await fetch_data()
 
     team_breakdown = calculate_breakdown(
         records, TEAM_OWNERSHIP[player], cup_winner
@@ -148,8 +155,7 @@ async def breakdown(interaction: discord.Interaction, player: str):
 async def projected(interaction: discord.Interaction):
     await interaction.response.defer()
 
-    records = await asyncio.to_thread(get_standings)
-    cup_winner = await asyncio.to_thread(get_cup_winner)
+    records, cup_winner = await fetch_data()
     projected_records = project_standings(records)
 
     current = calculate_leaderboard(
@@ -199,15 +205,11 @@ async def projected(interaction: discord.Interaction):
 @app_commands.allowed_installs(guilds=False, users=True)
 @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
 @app_commands.describe(player="Select a player")
-@app_commands.choices(player=[
-    app_commands.Choice(name=name, value=name)
-    for name in TEAM_OWNERSHIP
-])
+@app_commands.choices(player=PLAYER_CHOICES)
 async def projected_breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
-    records = await asyncio.to_thread(get_standings)
-    cup_winner = await asyncio.to_thread(get_cup_winner)
+    records, cup_winner = await fetch_data()
     projected_records = project_standings(records)
 
     current = calculate_breakdown(
