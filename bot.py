@@ -141,11 +141,6 @@ async def breakdown(interaction: discord.Interaction, player: str):
     embed.set_footer(text=f"Total: {total_points} points")
 
     await interaction.followup.send(embed=embed)
-
-    embed.description = "\n".join(lines)
-    embed.set_footer(text=f"Total: {total_points} points")
-
-    await interaction.followup.send(embed=embed)
     
 @tree.command(name="projected", description="View projected fantasy standings")
 @app_commands.allowed_installs(guilds=False, users=True)
@@ -271,14 +266,6 @@ async def projected_breakdown(interaction: discord.Interaction, player: str):
             value="\n".join(bonuses),
             inline=False
         )
-
-    embed.set_footer(
-        text=f"Projected total: {total_points} pts ({total_difference:+d})"
-    )
-
-    await interaction.followup.send(embed=embed)
-
-    embed.description = "\n\n".join(lines)
 
     embed.set_footer(
         text=f"Projected total: {total_points} pts ({total_difference:+d})"
