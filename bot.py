@@ -11,6 +11,7 @@ from scoring import (
     project_standings,
 )
 from teams import TEAM_OWNERSHIP
+from embeds import create_standings_embed
 
 PLAYER_CHOICES = [
     app_commands.Choice(name=name, value=name)
@@ -48,9 +49,6 @@ async def ping(interaction: discord.Interaction):
     await interaction.response.send_message("Pong!")
 
 #Registers the standings command     
-@tree.command(name="standings", description="View fantasy basketball standings")
-@app_commands.allowed_installs(guilds=False, users=True)
-@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
 async def standings(interaction: discord.Interaction):
     await interaction.response.defer()
 
@@ -59,35 +57,9 @@ async def standings(interaction: discord.Interaction):
     leaderboard = calculate_leaderboard(
         records, TEAM_OWNERSHIP, cup_winner
     )
-    
-    sorted_leaderboard = sorted(
-        leaderboard.items(),
-        key=lambda item: item[1],
-        reverse=True
-    )
-    
-    embed = discord.Embed(
-        title="🏀 Fantasy Basketball Standings",
-        color=discord.Color.orange()
-    )
-    
-    medals = ["🥇", "🥈", "🥉"]
-    
-    previous_points = None
-    rank = 0
 
-    for i, (name, points) in enumerate(sorted_leaderboard):
-        if points != previous_points:
-            rank = i
-            
-        previous_points = points
+    embed = create_standings_embed(leaderboard)
 
-        
-        embed.add_field(
-            name=f"{medals[rank]} {name}",
-            value=f"{points} points",
-            inline=False
-        )
     await interaction.followup.send(embed=embed)
     
 @tree.command(name="breakdown", description="View a player's team breakdown")
@@ -149,9 +121,6 @@ async def breakdown(interaction: discord.Interaction, player: str):
 
     await interaction.followup.send(embed=embed)
     
-@tree.command(name="projected", description="View projected fantasy standings")
-@app_commands.allowed_installs(guilds=False, users=True)
-@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
 async def projected(interaction: discord.Interaction):
     await interaction.response.defer()
 
@@ -166,37 +135,7 @@ async def projected(interaction: discord.Interaction):
         projected_records, TEAM_OWNERSHIP, cup_winner
     )
 
-    sorted_leaderboard = sorted(
-        projected_scores.items(),
-        key=lambda item: item[1],
-        reverse=True
-    )
-
-    embed = discord.Embed(
-        title="🏀 Projected Fantasy Standings",
-        color=discord.Color.blue()
-    )
-
-    medals = ["🥇", "🥈", "🥉"]
-    previous_points = None
-    rank = 0
-
-    for i, (name, points) in enumerate(sorted_leaderboard):
-        if points != previous_points:
-            rank = i
-
-        previous_points = points
-        difference = points - current[name]
-
-        embed.add_field(
-            name=f"{medals[rank]} {name}",
-            value=f"**{points} pts** ({difference:+d})",
-            inline=False
-        )
-
-    embed.set_footer(
-        text="Based on current win percentages • Includes NBA Cup"
-    )
+    embed = create_standings_embed(projected_scores, current)
 
     await interaction.followup.send(embed=embed)
     
