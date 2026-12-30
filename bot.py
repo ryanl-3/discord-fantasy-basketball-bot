@@ -11,7 +11,7 @@ from scoring import (
     project_standings,
 )
 from teams import TEAM_OWNERSHIP
-from embeds import create_standings_embed
+from embeds import create_standings_embed, create_breakdown_embed
 
 PLAYER_CHOICES = [
     app_commands.Choice(name=name, value=name)
@@ -62,11 +62,6 @@ async def standings(interaction: discord.Interaction):
 
     await interaction.followup.send(embed=embed)
     
-@tree.command(name="breakdown", description="View a player's team breakdown")
-@app_commands.allowed_installs(guilds=False, users=True)
-@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
-@app_commands.describe(player="Select a player")
-@app_commands.choices(player=PLAYER_CHOICES)
 async def breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
@@ -75,49 +70,8 @@ async def breakdown(interaction: discord.Interaction, player: str):
     team_breakdown = calculate_breakdown(
         records, TEAM_OWNERSHIP[player], cup_winner
     )
-    
-    sorted_teams = sorted(
-        team_breakdown.items(),
-        key=lambda item: item[1]["wins"],
-        reverse=True
-    )
-    
-    embed = discord.Embed(
-        title=f"🏀 {player}'s Team Breakdown",
-        color=discord.Color.orange()
-    )
 
-    total_points = 0
-    lines = []
-    bonuses = []
-
-    for team, stats in sorted_teams:
-        wins = stats["wins"]
-        losses = stats["losses"]
-        points = stats["points"]
-        cup_points = stats["cup_points"]
-
-        total_points += points + cup_points
-
-        lines.append(
-            f"**{points} pts** | {team} ({wins}-{losses})"
-        )
-
-        if cup_points:
-            bonuses.append(
-                f"🏆 NBA Cup Winner — {team} (+{cup_points} pts)"
-            )
-
-    embed.description = "\n".join(lines)
-
-    if bonuses:
-        embed.add_field(
-            name="Bonuses",
-            value="\n".join(bonuses),
-            inline=False
-        )
-
-    embed.set_footer(text=f"Total: {total_points} points")
+    embed = create_breakdown_embed(player, team_breakdown)
 
     await interaction.followup.send(embed=embed)
     
@@ -139,12 +93,6 @@ async def projected(interaction: discord.Interaction):
 
     await interaction.followup.send(embed=embed)
     
-@tree.command(name="projected_breakdown",
-              description="View a player's projected team breakdown")
-@app_commands.allowed_installs(guilds=False, users=True)
-@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=True)
-@app_commands.describe(player="Select a player")
-@app_commands.choices(player=PLAYER_CHOICES)
 async def projected_breakdown(interaction: discord.Interaction, player: str):
     await interaction.response.defer()
 
@@ -159,58 +107,7 @@ async def projected_breakdown(interaction: discord.Interaction, player: str):
         projected_records, TEAM_OWNERSHIP[player], cup_winner
     )
 
-    sorted_teams = sorted(
-        projected.items(),
-        key=lambda item: item[1]["wins"],
-        reverse=True
-    )
-
-    embed = discord.Embed(
-        title=f"🏀 {player}'s Projected Breakdown",
-        color=discord.Color.blue()
-    )
-
-    total_points = 0
-    total_difference = 0
-    lines = []
-    bonuses = []
-
-    for team, stats in sorted_teams:
-        wins = current[team]["wins"]
-        losses = current[team]["losses"]
-
-        projected_wins = stats["wins"]
-        projected_points = stats["points"]
-        cup_points = stats["cup_points"]
-
-        difference = projected_points - current[team]["points"]
-
-        total_points += projected_points + cup_points
-        total_difference += difference
-
-        lines.append(
-            f"**{team} ({wins}-{losses})**\n"
-            f"{projected_wins} projected wins • "
-            f"{projected_points} pts ({difference:+d})"
-        )
-
-        if cup_points:
-            bonuses.append(
-                f"🏆 NBA Cup Winner — {team} (+{cup_points} pts)"
-            )
-
-    embed.description = "\n\n".join(lines)
-
-    if bonuses:
-        embed.add_field(
-            name="Bonuses",
-            value="\n".join(bonuses),
-            inline=False
-        )
-
-    embed.set_footer(
-        text=f"Projected total: {total_points} pts ({total_difference:+d})"
-    )
+    embed = create_breakdown_embed(player, projected, current)
 
     await interaction.followup.send(embed=embed)
     
